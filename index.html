@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>My Finance</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My Finance"><meta name="theme-color" content="#11677a">
+<style>
+:root{color-scheme:light dark;--bg:#edf2f1;--card:#fff;--ink:#142f38;--mute:#526b72;--line:#cbd9d9;--accent:#11677a;--on:#fff;--g:#14693f;--y:#8a5700;--r:#b0262f}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1b20;--card:#172a31;--ink:#e4eff0;--mute:#9ab2b8;--line:#2e474f;--accent:#72c6d6;--on:#08252c;--g:#69d69b;--y:#f0bd55;--r:#ff8c92}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next",Segoe UI,system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:1.4rem}h2{font-size:1.1rem;margin:0 0 10px}
+section,#hero{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;min-width:0}
+#hero{border-left:12px solid var(--z,var(--line))}#zone{color:var(--z,var(--ink));font-weight:700;margin:0}#proj{font-size:clamp(2rem,9vw,3.2rem);font-weight:700;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0 0}.stats div{border-top:1px solid var(--line);padding-top:6px}.stats b{display:block;font-size:1.25rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:0 14px;align-items:start}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}label{font-size:.85rem;color:var(--mute);display:grid;gap:2px;min-width:0}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:42px;min-width:0;width:100%}
+button{cursor:pointer;width:auto}button.main{background:var(--accent);color:var(--on);font-weight:600}
+ul{list-style:none;padding:0;margin:10px 0 0;max-height:360px;overflow:auto}li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);padding:8px 0}li span{flex:1;min-width:150px;overflow-wrap:anywhere}small{color:var(--mute);display:block}
+.alert{padding:10px 12px;border-radius:8px;border:2px solid;margin-bottom:8px;background:var(--card)}.over{color:var(--r)}.soon{color:var(--y)}
+.chart{display:flex;gap:6px;height:170px;align-items:flex-end;text-align:center;font-size:.72rem}.chart div{flex:1;min-width:0;overflow-wrap:anywhere}.chart i,.cat i{display:block;background:var(--accent);border-radius:4px}.cat{margin:8px 0}.cat i{height:8px}
+#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;width:max-content;max-width:94%;z-index:2}#toast button{margin-left:10px}[hidden]{display:none!important}
+input,select{font-size:16px}button,input,select{min-height:44px;touch-action:manipulation}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#toast{bottom:calc(12px + env(safe-area-inset-bottom))}
+@media(max-width:360px){form{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><h1>My Finance</h1><label>Currency<select id="cur"></select></label></header>
+<div id="alerts" aria-live="polite"></div>
+<div id="hero"><p id="zone"></p><div>Projected balance after unpaid bills</div><div id="proj"></div><div id="msg"></div><div class="stats" id="stats"></div></div>
+<div class="grid">
+<section><h2>Starting money and safety limits</h2><form id="settings">
+<label>Starting money<input name="start" type="number" step="0.01" required></label>
+<label>Minimum safe balance<input name="min" type="number" step="0.01" min="0" required></label>
+<label>Warn me below<input name="warn" type="number" step="0.01" min="0" required></label>
+<button class="main">Save settings</button></form></section>
+<section><h2>Income</h2><form id="income"></form><ul id="incomeList"></ul></section>
+<section><h2>Expenses</h2><form id="expenses"></form><ul id="expensesList"></ul></section>
+<section><h2>Upcoming bills</h2><form id="bills"></form><ul id="billsList"></ul></section>
+<section><h2>Spending, last 6 months</h2><div class="chart" id="months"></div></section>
+<section><h2>Spending by category</h2><label>Month<input type="month" id="month"></label><div id="cats"></div></section>
+</div>
+<section><h2>Backup and restore</h2><p><small>Export a file, move it to your other device (for example by iCloud Drive, email or USB), then import it there. Importing replaces that device's data. Devices do not sync automatically; that would need an online account or server set up separately.</small></p>
+<button class="main" id="export">Export backup</button> <label>Import backup file<input type="file" id="import" accept=".json,application/json"></label></section>
+<p><small id="offline"></small></p><p><small>Your data stays on this device. Changing currency changes the symbol only; amounts are not converted.</small></p>
+<button id="reset">Erase all data</button><p>&nbsp;</p></main>
+<div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+<script>
+const $=s=>document.querySelector(s),KEY='myMoney.v1';
+const blank=()=>({cur:'MYR',start:0,min:50000,warn:150000,set:false,income:[],expenses:[],bills:[]});
+let S=blank(),prev,timer,editing={},canSave=true;
+let db;
+const openDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('myFinance',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idb=(mode,fn)=>new Promise((ok,no)=>{const t=db.transaction('data',mode),r=fn(t.objectStore('data'));t.oncomplete=()=>ok(r.result);t.onabort=t.onerror=()=>no(t.error)});
+const persist=()=>idb('readwrite',s=>s.put(S,'state')).catch(()=>{canSave=false;render()});
+async function load(){
+ try{db=await openDB();let d=await idb('readonly',s=>s.get('state'));
+  if(!d){try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(d){S={...S,...d};await persist()}}
+  else S={...S,...d};
+ }catch(e){canSave=false}
+}
+const pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,today=()=>iso(new Date());
+const cents=v=>Math.round(Number(v)*100),sum=a=>a.reduce((t,x)=>t+x.amount,0);
+const money=c=>new Intl.NumberFormat(undefined,{style:'currency',currency:S.cur}).format(c/100);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const CATS=['Food','Housing','Transport','Utilities','Shopping','Health','Entertainment','Education','Other'];
+const NAMES={income:'income',expenses:'expense',bills:'bill'};
+
+for(const type in NAMES){
+ $('#'+type).innerHTML=`<label>${type=='income'?'Source':'Description'}<input name="name" required maxlength="60"></label>
+ <label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>
+ <label>${type=='bills'?'Due date':'Date'}<input name="date" type="date" required></label>
+ ${type=='income'?'':`<label>Category<select name="cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label>`}
+ <button class="main">Add ${NAMES[type]}</button><button type="button" data-cancel="${type}" hidden>Cancel</button>`;
+}
+function resetForm(type){
+ const f=$('#'+type);f.reset();delete editing[type];
+ if(type!='bills')f.date.max=today();
+ f.date.value=today();f.querySelector('.main').textContent='Add '+NAMES[type];f.querySelector('[data-cancel]').hidden=true;
+}
+function save(){if(canSave)persist();render()}
+function change(text,fn){
+ prev=JSON.stringify(S);fn();save();
+ $('#toast span').textContent=text;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,7000);
+}
+function totals(){
+ const inc=sum(S.income),exp=sum(S.expenses),due=sum(S.bills.filter(b=>!b.paid)),bal=S.start+inc-exp;
+ return{inc,exp,due,bal,proj:bal-due};
+}
+function render(){
+ const t=totals(),now=today();
+ let z=['--line','Get started','Enter your starting money and press Save settings.'];
+ if(S.set||S.income.length||S.expenses.length||S.bills.length){
+  if(t.proj<0)z=['--r','🔴 Danger Zone','Danger Zone! You may not have enough money to pay upcoming bills.'];
+  else if(t.proj<S.min)z=['--r','🔴 Danger Zone','Danger Zone! Your projected balance is below your minimum safe amount.'];
+  else if(t.proj<S.warn)z=['--y','🟡 Warning Zone','Your remaining money is low. Consider reducing spending.'];
+  else z=['--g','🟢 Safe Zone','You are in the Safe Zone.'];
+ }
+ $('#hero').style.setProperty('--z',`var(${z[0]})`);$('#zone').textContent=z[1];$('#msg').textContent=z[2];$('#proj').textContent=money(t.proj);
+ $('#stats').innerHTML=[['Current balance',t.bal],['Total income',t.inc],['Total expenses',t.exp],['Upcoming bills total',t.due]].map(([n,v])=>`<div>${n}<b>${money(v)}</b></div>`).join('');
+ $('#cur').value=S.cur;
+
+ const soon=new Date();soon.setDate(soon.getDate()+7);
+ $('#alerts').innerHTML=S.bills.filter(b=>!b.paid&&b.date<=iso(soon)).sort((a,b)=>a.date.localeCompare(b.date)).map(b=>`<div class="alert ${b.date<now?'over':'soon'}"><b>${b.date<now?'Overdue':b.date==now?'Due today':'Due soon'}:</b> ${esc(b.name)}, ${money(b.amount)} (${b.date})</div>`).join('');
+
+ for(const type in NAMES){
+  const list=[...S[type]].sort((a,b)=>type=='bills'?(a.paid-b.paid)||a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+  $(`#${type}List`).innerHTML=list.map(x=>`<li><span>${esc(x.name)}: <b>${money(x.amount)}</b><small>${x.date}${x.cat?', '+x.cat:''}${type=='bills'?(x.paid?', paid':x.date<now?', overdue':', unpaid'):''}${x.billId?', from a paid bill':''}</small></span>
+  ${type=='bills'?`<button data-act="pay" data-id="${x.id}">${x.paid?'Mark unpaid':'Mark paid'}</button>`:''}<button data-act="edit" data-type="${type}" data-id="${x.id}">Edit</button><button data-act="del" data-type="${type}" data-id="${x.id}">Delete</button></li>`).join('')||`<li><small>No ${type=='income'?'income':type} yet. Add one above.</small></li>`;
+ }
+ const d=new Date(),months=[];
+ for(let i=5;i>=0;i--){const m=new Date(d.getFullYear(),d.getMonth()-i,1);months.push([iso(m).slice(0,7),m.toLocaleString(undefined,{month:'short'})])}
+ const vals=months.map(([k])=>sum(S.expenses.filter(e=>e.date.startsWith(k)))),max=Math.max(1,...vals);
+ $('#months').innerHTML=vals.map((v,i)=>`<div>${v?money(v):'0'}<i style="height:${v/max*100}px"></i>${months[i][1]}</div>`).join('');
+ const inMonth=S.expenses.filter(e=>e.date.startsWith($('#month').value)),all=sum(inMonth);
+ $('#cats').innerHTML=CATS.map(c=>[c,sum(inMonth.filter(e=>e.cat==c))]).filter(c=>c[1]).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="cat">${c}: ${money(v)} (${Math.round(v/all*100)}%)<i style="width:${v/all*100}%"></i></div>`).join('')||'<p><small>No spending in this month.</small></p>';
+ if(!canSave)$('#alerts').innerHTML+='<div class="alert over">This browser is blocking storage, so changes will be lost when you close the page.</div>';
+}
+function fillSettings(){const f=$('#settings');f.start.value=S.set?S.start/100:'';f.min.value=S.min/100;f.warn.value=S.warn/100}
+$('#settings').oninput=()=>$('#settings').warn.setCustomValidity('');
+$('#settings').onsubmit=e=>{
+ e.preventDefault();const f=e.target;
+ if(cents(f.warn.value)<cents(f.min.value)){f.warn.setCustomValidity('Must be at least the minimum safe balance');f.reportValidity();return}
+ change('Settings saved',()=>{S.start=cents(f.start.value);S.min=cents(f.min.value);S.warn=cents(f.warn.value);S.set=true});
+};
+for(const type in NAMES)$('#'+type).onsubmit=e=>{
+ e.preventDefault();const f=e.target,id=editing[type];
+ const data={amount:cents(f.amount.value),date:f.date.value};
+ data.name=f.querySelector('[name=name]').value.trim()||'Untitled';
+ if(type!='income')data.cat=f.cat.value;
+ change(id?'Changes saved':'Added',()=>{
+  if(!id){S[type].push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),...data,...(type=='bills'?{paid:false}:{})});return}
+  const item=S[type].find(x=>x.id==id);if(!item)return;Object.assign(item,data);
+  // keep a paid bill and its expense in step (dates stay separate: due date vs paid date)
+  const twin=type=='bills'?S.expenses.find(x=>x.billId==id):type=='expenses'&&S.bills.find(b=>b.id==item.billId);
+  if(twin)Object.assign(twin,{name:data.name,amount:data.amount,cat:data.cat});
+ });
+ resetForm(type);
+};
+document.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const{act,type,id,cancel}=b.dataset;
+ if(cancel)resetForm(cancel);
+ if(act=='pay'){const bill=S.bills.find(x=>x.id==id);change(bill.paid?'Marked unpaid':'Paid and added to expenses',()=>{
+  bill.paid=!bill.paid;
+  S.expenses=S.expenses.filter(x=>x.billId!=id);
+  if(bill.paid)S.expenses.push({id:'p'+id,billId:id,name:bill.name,amount:bill.amount,cat:bill.cat,date:today()});
+ })}
+ if(act=='del'){const item=S[type].find(x=>x.id==id);if(editing[type]==id)resetForm(type);change('Deleted '+item.name,()=>{
+  S[type]=S[type].filter(x=>x.id!=id);
+  if(type=='expenses'&&item.billId){const bill=S.bills.find(x=>x.id==item.billId);if(bill)bill.paid=false}
+  if(type=='bills')S.expenses.forEach(x=>{if(x.billId==id)delete x.billId});
+ })}
+ if(act=='edit'){const item=S[type].find(x=>x.id==id),f=$('#'+type);editing[type]=id;
+  f.querySelector('[name=name]').value=item.name;f.amount.value=item.amount/100;f.date.value=item.date;if(item.cat)f.cat.value=item.cat;
+  f.querySelector('.main').textContent='Save changes';f.querySelector('[data-cancel]').hidden=false;f.scrollIntoView({block:'center'});
+ }
+ if(b.id=='export')exportData();
+ if(b.id=='reset'){try{localStorage.removeItem(KEY)}catch(e){}change('All data erased',()=>S=blank());fillSettings();Object.keys(NAMES).forEach(resetForm)}
+ if(b.id=='undo'&&prev){S=JSON.parse(prev);prev=null;$('#toast').hidden=true;fillSettings();Object.keys(NAMES).forEach(resetForm);save()}
+};
+const CURS=['MYR','SGD','USD','EUR','GBP','AUD','CNY','JPY','INR','IDR','THB','PHP'];
+$('#cur').innerHTML=CURS.map(c=>`<option>${c}</option>`).join('');
+$('#cur').onchange=e=>{S.cur=e.target.value;save()};
+$('#month').value=today().slice(0,7);$('#month').onchange=render;
+function valid(d){
+ const int=Number.isSafeInteger,str=s=>typeof s=='string',id=s=>str(s)&&/^[a-z0-9]+$/i.test(s);
+ const item=t=>x=>x&&id(x.id)&&str(x.name)&&int(x.amount)&&x.amount>0&&str(x.date)&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&(t=='income'||CATS.includes(x.cat))&&(t!='bills'||typeof x.paid=='boolean')&&(x.billId===undefined||id(x.billId));
+ return d&&CURS.includes(d.cur)&&int(d.start)&&int(d.min)&&int(d.warn)&&d.min>=0&&d.warn>=d.min&&typeof d.set=='boolean'&&Object.keys(NAMES).every(t=>Array.isArray(d[t])&&d[t].every(item(t)));
+}
+async function exportData(){
+ const name=`my-finance-backup-${today()}.json`,file=new File([JSON.stringify({app:'my-finance',version:1,data:S})],name,{type:'application/json'});
+ const ios=/iPhone|iPad/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+ if(ios&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name=='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+$('#import').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const j=JSON.parse(await f.text());if(j.app!='my-finance'||!valid(j.data))throw 0;
+  const d=j.data;
+  if(confirm(`Replace the data on this device with this backup (${d.income.length} income, ${d.expenses.length} expenses, ${d.bills.length} bills)?`)){
+   change('Backup restored',()=>S=d);fillSettings();Object.keys(NAMES).forEach(resetForm)}
+ }catch(x){alert('That file is not a valid My Finance backup. Nothing was changed.')}
+ e.target.value='';
+};
+const ready=(async()=>{
+ document.body.inert=true;await load();Object.keys(NAMES).forEach(resetForm);fillSettings();render();document.body.inert=false;
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+ if('serviceWorker' in navigator&&location.protocol!='file:'){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>$('#offline').textContent='Ready to use offline.')}
+})();
+setInterval(render,60000);document.onvisibilitychange=()=>{if(!document.hidden&&!document.body.inert)render()};
+</script></body></html>
